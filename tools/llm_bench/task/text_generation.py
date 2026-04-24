@@ -399,6 +399,7 @@ def run_text_generation_genai(
     second_tokens_durations = (np.array(perf_metrics.raw_metrics.m_durations) / 1000).tolist()
     tm_list = (np.array([first_token_time] + second_tokens_durations) / 1000).tolist()
     inference_durations = (np.array(perf_metrics.raw_metrics.token_infer_durations) / 1000 / 1000).tolist()
+    prefill_time = inference_durations[0] * 1000 if len(inference_durations) > 0 else ""
     log.debug('latency of all tokens:')
     [log.debug('[{}]{:.4f}'.format(idx, tm)) for idx, tm in enumerate(tm_list)]
     cache_usage = None
@@ -416,6 +417,9 @@ def run_text_generation_genai(
         res_md5=result_md5_list,
         prompt_idx=prompt_index,
         tokenization_time=tokenization_time,
+        ttft=perf_metrics.get_ttft().mean,
+        tps=perf_metrics.get_throughput().mean,
+        prefill_time=prefill_time,
         **memory_metrics,
     )
     iter_data_list.append(iter_data)

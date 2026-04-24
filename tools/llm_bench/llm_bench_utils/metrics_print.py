@@ -31,6 +31,12 @@ def print_metrics(iter_num, iter_data, tms=None, tms_infer=None, warm_up=False,
             output_str += 'Detokenization Time: {:.2f}ms, '.format(tokenization_time[1])
     if iter_data.get('mm_embeddings_preparation_time', '') != '':
         output_str += ' Multimodal Embeddings Preparation Time: {:.2f}ms, '.format(iter_data['mm_embeddings_preparation_time'])
+    if iter_data.get('prefill_time', '') != '':
+        output_str += 'Prefill Time: {:.2f}ms, '.format(iter_data['prefill_time'])
+    if iter_data.get('ttft', '') != '':
+        output_str += 'TTFT: {:.2f}ms, '.format(iter_data['ttft'])
+    if iter_data.get('tps', '') != '':
+        output_str += 'TPS: {:.2f} tokens/s, '.format(iter_data['tps'])
     if iter_data.get('generation_time', '') != '':
         output_str += 'Generation Time: {:.2f}s, '.format(iter_data['generation_time'])
     if iter_data.get('total_time', '') != '':

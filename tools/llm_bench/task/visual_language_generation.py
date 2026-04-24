@@ -246,6 +246,8 @@ def run_visual_language_generation_genai(
         np.mean(perf_metrics.raw_metrics.tokenization_durations) / 1000,
         np.mean(perf_metrics.raw_metrics.detokenization_durations) / 1000
     )
+    inference_durations = np.array(perf_metrics.raw_metrics.token_infer_durations) / 1000 / 1000
+    prefill_time = inference_durations[0] * 1000 if len(inference_durations) > 0 else ""
     iter_data = gen_output_data.gen_iterate_data(
         iter_idx=num,
         in_size=args['batch_size'] * perf_metrics.get_num_input_tokens(),
@@ -257,10 +259,12 @@ def run_visual_language_generation_genai(
         prompt_idx=prompt_index,
         tokenization_time=tokenization_time,
         mm_embeddings_preparation_time=perf_metrics.get_prepare_embeddings_duration().mean,
+        ttft=perf_metrics.get_ttft().mean,
+        tps=perf_metrics.get_throughput().mean,
+        prefill_time=prefill_time,
         **memory_metrics,
     )
     iter_data_list.append(iter_data)
-    inference_durations = np.array(perf_metrics.raw_metrics.token_infer_durations) / 1000 / 1000
     metrics_print.print_metrics(
         num,
         iter_data,
