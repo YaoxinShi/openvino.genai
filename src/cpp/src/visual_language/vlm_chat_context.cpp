@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "visual_language/vlm_chat_context.hpp"
+#include "openvino/genai/perf_metrics.hpp"
 
 namespace ov::genai {
 
@@ -37,7 +38,9 @@ VLMChatContext::ProcessedChatData VLMChatContext::process(
     std::vector<size_t> new_image_indices = m_history_state->register_images(new_images);
     std::vector<size_t> new_video_indices = m_history_state->register_videos(new_videos);
     
+    const auto start_encode_visions = std::chrono::steady_clock::now();
     encode_visions_if_needed(new_image_indices, new_video_indices);
+    result.new_visions_encoding_duration = MicroSeconds(PerfMetrics::get_microsec(std::chrono::steady_clock::now() - start_encode_visions));
     
     fill_messages_metadata(matching_history_length, new_image_indices, new_video_indices);
     

@@ -104,6 +104,7 @@ class VLMPipeline::VLMPipelineImpl : public VLMPipelineBase{
     std::vector<ov::genai::EncodedImage> m_encoded_images;
     std::string m_system_message;
     std::shared_ptr<VisionRegistry> m_vision_registry;
+    bool m_include_image_encoding_in_prepare_embeddings_duration = false;
 private:
     void finalize_initialization(
         const std::shared_ptr<ov::Model>& language_model,
@@ -133,6 +134,8 @@ private:
         const ov::AnyMap& properties
     ) {
         m_is_npu = device.find("NPU") != std::string::npos;
+        m_include_image_encoding_in_prepare_embeddings_duration =
+            utils::from_config_json_if_exists<VLMConfig>(models_dir, "config.json").model_type == VLMModelType::MINICPM;
 
         auto filtered_properties = extract_adapters_from_properties(properties, &m_generation_config.adapters);
         auto& properties_copy = filtered_properties.fork();
@@ -201,6 +204,8 @@ private:
         m_is_npu = device.find("NPU") != std::string::npos;
         OPENVINO_ASSERT(!m_is_npu,
             "VLMPipeline initialization from string isn't supported for NPU device");
+        m_include_image_encoding_in_prepare_embeddings_duration =
+            utils::from_config_json_if_exists<VLMConfig>(config_dir_path, "config.json").model_type == VLMModelType::MINICPM;
 
         auto filtered_properties = extract_adapters_from_properties(properties, &m_generation_config.adapters);
         auto& properties_copy = filtered_properties.fork();
@@ -326,7 +331,12 @@ public:
         m_inputs_embedder->set_vision_token_pruning_config(generation_config.pruning_ratio,
                                                            generation_config.relevance_weight);
 
+        MicroSeconds additional_prepare_embeddings_duration{0.0f};
+        const auto encode_images_start_time = std::chrono::steady_clock::now();
         auto encoded_images = m_inputs_embedder->encode_images(images);
+        if (m_include_image_encoding_in_prepare_embeddings_duration && !images.empty()) {
+            additional_prepare_embeddings_duration = MicroSeconds(PerfMetrics::get_microsec(std::chrono::steady_clock::now() - encode_images_start_time));
+        }
         const auto encoded_videos = m_inputs_embedder->encode_videos(videos);
         auto [unified_prompt, image_sequence, video_sequence] = m_inputs_embedder->normalize_prompt(prompt, m_image_id, m_video_id, encoded_images, encoded_videos);
 
@@ -362,6 +372,7 @@ public:
             video_sequence,
             generation_config,
             perf_metrics,
+            additional_prepare_embeddings_duration,
             streamer,
             intermediate_remote_tensor
         );
@@ -506,6 +517,10 @@ public:
         const auto& video_seq = use_full_history
             ? processed_chat_data.video_sequence
             : processed_chat_data.new_video_sequence;
+        const auto additional_prepare_embeddings_duration =
+            m_include_image_encoding_in_prepare_embeddings_duration
+                ? processed_chat_data.new_visions_encoding_duration
+                : MicroSeconds(0.0f);
 
         generation_finish_info = prepare_inputs_and_generate(
             templated_history,
@@ -515,6 +530,7 @@ public:
             video_seq,
             generation_config,
             perf_metrics,
+            additional_prepare_embeddings_duration,
             streamer,
             intermediate_remote_tensor
         );
@@ -667,6 +683,7 @@ private:
         const std::vector<size_t>& video_sequence,
         GenerationConfig& generation_config,
         VLMPerfMetrics& perf_metrics,
+        const MicroSeconds additional_prepare_embeddings_duration,
         const StreamerVariant& streamer,
         const bool use_intermediate_remote_tensor
     ) {
@@ -688,7 +705,9 @@ private:
             inputs_embeds = m_inputs_embedder->get_inputs_embeds(unified_prompt, encoded_images, encoded_videos, perf_metrics, recalculate_merged_embeddings, image_sequence, video_sequence);
         }
         auto end_get_inputs_embeds = std::chrono::steady_clock::now();
-        perf_metrics.vlm_raw_metrics.prepare_embeddings_durations.emplace_back(PerfMetrics::get_microsec(end_get_inputs_embeds - start_get_inputs_embeds));
+        perf_metrics.vlm_raw_metrics.prepare_embeddings_durations.emplace_back(
+            MicroSeconds(PerfMetrics::get_microsec(end_get_inputs_embeds - start_get_inputs_embeds)) + additional_prepare_embeddings_duration
+        );
 
         if (m_is_npu) {
             // Prefill model in NPU is reshaped to NPUW_LLM_MAX_PROMPT_LEN x NPUW_LLM_MAX_PROMPT_LEN

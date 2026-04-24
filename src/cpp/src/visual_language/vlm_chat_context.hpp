@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "openvino/genai/perf_metrics.hpp"
 #include "visual_language/inputs_embedder.hpp"
 #include "visual_language/chat_history_state.hpp"
 
@@ -34,6 +35,7 @@ public:
         std::vector<size_t> new_video_sequence;
         
         std::vector<std::pair<size_t, size_t>> vision_counts;
+        MicroSeconds new_visions_encoding_duration = MicroSeconds(0.0f);
 
         bool needs_kv_cache_reset = false;
     };
