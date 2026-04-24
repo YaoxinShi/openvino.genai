@@ -21,6 +21,18 @@ def print_metrics(iter_num, iter_data, tms=None, tms_infer=None, warm_up=False,
         latency_unit = '{}{}s'.format(batch_size, latency_unit)
     if iter_data['input_size'] != '':
         output_str += 'Input token size: {}, '.format(iter_data['input_size'])
+    output_str += '[ '
+    if iter_data.get('text_embedding_size', '') != '':
+        output_str += 'Text embedding size: {}, '.format(iter_data['text_embedding_size'])
+    output_str += '( '
+    if iter_data.get('raw_prompt_text_size', '') != '':
+        output_str += 'Raw prompt text size: {}, '.format(iter_data['raw_prompt_text_size'])
+    if iter_data.get('template_text_size', '') != '':
+        output_str += 'Template/control text size: {}, '.format(iter_data['template_text_size'])
+    output_str += ') '
+    if iter_data.get('image_embedding_size', '') != '':
+        output_str += 'Image embedding size: {}, '.format(iter_data['image_embedding_size'])
+    output_str += '] '
     if iter_data.get('output_size', '') != '':
         output_str += 'Output size: {}, '.format(iter_data['output_size'])
     if iter_data['infer_count'] != '':
@@ -29,12 +41,14 @@ def print_metrics(iter_num, iter_data, tms=None, tms_infer=None, warm_up=False,
         output_str += 'Tokenization Time: {:.2f}ms, '.format(tokenization_time[0])
         if len(tokenization_time) > 1:
             output_str += 'Detokenization Time: {:.2f}ms, '.format(tokenization_time[1])
-    if iter_data.get('mm_embeddings_preparation_time', '') != '':
-        output_str += ' Multimodal Embeddings Preparation Time: {:.2f}ms, '.format(iter_data['mm_embeddings_preparation_time'])
-    if iter_data.get('prefill_time', '') != '':
-        output_str += 'Prefill Time: {:.2f}ms, '.format(iter_data['prefill_time'])
     if iter_data.get('ttft', '') != '':
         output_str += 'TTFT: {:.2f}ms, '.format(iter_data['ttft'])
+    output_str += '[ '
+    if iter_data.get('mm_embeddings_preparation_time', '') != '':
+        output_str += 'Multimodal Embeddings Preparation Time: {:.2f}ms, '.format(iter_data['mm_embeddings_preparation_time'])
+    if iter_data.get('prefill_time', '') != '':
+        output_str += 'Prefill Time: {:.2f}ms, '.format(iter_data['prefill_time'])
+    output_str += '] '
     if iter_data.get('tps', '') != '':
         output_str += 'TPS: {:.2f} tokens/s, '.format(iter_data['tps'])
     if iter_data.get('generation_time', '') != '':

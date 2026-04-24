@@ -888,6 +888,8 @@ EncodedImage VisionEncoderQwen2VL::encode(const ov::Tensor& image, const ov::Any
     EncodedImage encoded_img;
     auto encode_func = get_encode_func();
     encode_func({image}, m_processor_config, encoded_img.resized_source, encoded_img.resized_source_size, 1, 0);
+    const size_t merge_length = std::pow(m_processor_config.merge_size, 2);
+    encoded_img.num_image_tokens = encoded_img.resized_source_size.height * encoded_img.resized_source_size.width / merge_length;
     return encoded_img;
 }
 
@@ -920,6 +922,9 @@ void VisionEncoderQwen2VL::encode_frames_with_config(
         encode_func({frames[i]}, config, encoded_video.video_features, encoded_video.resized_source_size, encoded_video.frame_num, frame_id);
         frame_id++;
     }
+
+    const size_t merge_length = std::pow(config.merge_size, 2);
+    encoded_video.num_video_tokens = encoded_video.frame_num * encoded_video.resized_source_size.height * encoded_video.resized_source_size.width / merge_length;
 }
 
 InputsEmbedderQwen2VL::InputsEmbedderQwen2VL(

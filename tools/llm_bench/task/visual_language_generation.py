@@ -248,6 +248,19 @@ def run_visual_language_generation_genai(
     )
     inference_durations = np.array(perf_metrics.raw_metrics.token_infer_durations) / 1000 / 1000
     prefill_time = inference_durations[0] * 1000 if len(inference_durations) > 0 else ""
+    raw_prompt_text_size = ""
+    template_text_size = ""
+    if processor is not None and processor.get("tokenizer") is not None:
+        raw_prompt_text_size = len(processor["tokenizer"](prompts[0], add_special_tokens=True)["input_ids"])
+        if raw_prompt_text_size <= perf_metrics.num_text_tokens:
+            template_text_size = perf_metrics.num_text_tokens - raw_prompt_text_size
+        else:
+            log.warning(
+                "Raw prompt text token size (%s) exceeds total text embedding size (%s)",
+                raw_prompt_text_size,
+                perf_metrics.num_text_tokens,
+            )
+            raw_prompt_text_size = ""
     iter_data = gen_output_data.gen_iterate_data(
         iter_idx=num,
         in_size=args['batch_size'] * perf_metrics.get_num_input_tokens(),
@@ -259,6 +272,10 @@ def run_visual_language_generation_genai(
         prompt_idx=prompt_index,
         tokenization_time=tokenization_time,
         mm_embeddings_preparation_time=perf_metrics.get_prepare_embeddings_duration().mean,
+        text_embedding_size=args['batch_size'] * perf_metrics.num_text_tokens,
+        raw_prompt_text_size="" if raw_prompt_text_size == "" else args['batch_size'] * raw_prompt_text_size,
+        template_text_size="" if template_text_size == "" else args['batch_size'] * template_text_size,
+        image_embedding_size=args['batch_size'] * perf_metrics.num_image_tokens,
         ttft=perf_metrics.get_ttft().mean,
         tps=perf_metrics.get_throughput().mean,
         prefill_time=prefill_time,

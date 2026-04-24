@@ -432,8 +432,10 @@ EncodedImage VisionEncoderMiniCPM::encode(const ov::Tensor& image, const ov::Any
 
     auto [encoded_image, image_slice_result] = llava_image_embed_make_with_bytes_slice(ctx_clip, image, encoder, config.max_slice_nums, config.scale_resolution, config.patch_size, 0 == config.max_slice_nums);
     encoded_image.resampled_image = resample_encoded_image(encoded_image, image_slice_result.slices, image_slice_result.target_size);
+    encoded_image.num_image_tokens = m_vlm_config.query_num;
     if (image_slice_result.slices) {
         encoded_image.slices_shape = image_slice_result.slices.get_shape();
+        encoded_image.num_image_tokens += image_slice_result.slices.get_shape().at(0) * image_slice_result.slices.get_shape().at(1) * m_vlm_config.query_num;
     }
     return encoded_image;
 }

@@ -20,6 +20,25 @@ std::unordered_map<std::string, ov::Tensor> deep_copy_tensors_map(
     return dst;
 }
 
+void fill_vlm_token_split(
+    ov::genai::VLMPerfMetrics& perf_metrics,
+    size_t num_input_tokens,
+    const std::vector<ov::genai::EncodedImage>& encoded_images,
+    const std::vector<ov::genai::EncodedVideo>& encoded_videos
+) {
+    perf_metrics.num_input_tokens = num_input_tokens;
+    perf_metrics.num_image_tokens = 0;
+    for (const ov::genai::EncodedImage& encoded_image : encoded_images) {
+        perf_metrics.num_image_tokens += encoded_image.num_image_tokens;
+    }
+    for (const ov::genai::EncodedVideo& encoded_video : encoded_videos) {
+        perf_metrics.num_image_tokens += encoded_video.num_video_tokens;
+    }
+    OPENVINO_ASSERT(perf_metrics.num_input_tokens >= perf_metrics.num_image_tokens,
+                    "Number of image/video tokens exceeds total input token size");
+    perf_metrics.num_text_tokens = perf_metrics.num_input_tokens - perf_metrics.num_image_tokens;
+}
+
 } // namespace
 
 namespace ov::genai {
@@ -390,6 +409,7 @@ ContinuousBatchingPipeline::IContinuousBatchingPipeline::generate(
             position_ids_list.push_back(m_inputs_embedder->get_position_ids(input_embeds_list[i].get_shape()[1], 0));
 
             lm_extra_inputs_list.push_back(deep_copy_tensors_map(m_inputs_embedder->get_lm_extra_inputs()));
+            fill_vlm_token_split(vlm_perf_metrics[i], input_embeds_list[i].get_shape()[1], encoded_images, encoded_videos);
         
             auto end_get_inputs_embeds = std::chrono::steady_clock::now();
             vlm_perf_metrics[i].vlm_raw_metrics.prepare_embeddings_durations.emplace_back(PerfMetrics::get_microsec(end_get_inputs_embeds - start_get_inputs_embeds));
@@ -407,6 +427,9 @@ ContinuousBatchingPipeline::IContinuousBatchingPipeline::generate(
         auto result = encoded_results[i];
         VLMDecodedResults gen_result;
         gen_result.perf_metrics = result.perf_metrics;
+        gen_result.perf_metrics.num_input_tokens = vlm_perf_metrics[i].num_input_tokens;
+        gen_result.perf_metrics.num_text_tokens = vlm_perf_metrics[i].num_text_tokens;
+        gen_result.perf_metrics.num_image_tokens = vlm_perf_metrics[i].num_image_tokens;
 
         gen_result.perf_metrics.vlm_raw_metrics = vlm_perf_metrics[i].vlm_raw_metrics;
         gen_result.perf_metrics.raw_metrics.tokenization_durations = vlm_perf_metrics[i].raw_metrics.tokenization_durations;
@@ -534,6 +557,7 @@ ContinuousBatchingPipeline::IContinuousBatchingPipeline::generate(
         position_ids_list.push_back(m_inputs_embedder->get_position_ids(input_embeds_list[i].get_shape()[1], 0));
 
         lm_extra_inputs_list.push_back(deep_copy_tensors_map(m_inputs_embedder->get_lm_extra_inputs()));
+        fill_vlm_token_split(vlm_perf_metrics[i], input_embeds_list[i].get_shape()[1], processed_chat_data.encoded_images, processed_chat_data.encoded_videos);
     
         auto end_get_inputs_embeds = std::chrono::steady_clock::now();
         vlm_perf_metrics[i].vlm_raw_metrics.prepare_embeddings_durations.emplace_back(PerfMetrics::get_microsec(end_get_inputs_embeds - start_get_inputs_embeds));
@@ -553,6 +577,9 @@ ContinuousBatchingPipeline::IContinuousBatchingPipeline::generate(
         auto result = encoded_results.at(i);
         VLMDecodedResults gen_result;
         gen_result.perf_metrics = result.perf_metrics;
+        gen_result.perf_metrics.num_input_tokens = vlm_perf_metrics[i].num_input_tokens;
+        gen_result.perf_metrics.num_text_tokens = vlm_perf_metrics[i].num_text_tokens;
+        gen_result.perf_metrics.num_image_tokens = vlm_perf_metrics[i].num_image_tokens;
     
         gen_result.perf_metrics.vlm_raw_metrics = vlm_perf_metrics[i].vlm_raw_metrics;
         gen_result.perf_metrics.raw_metrics.tokenization_durations = vlm_perf_metrics[i].raw_metrics.tokenization_durations;

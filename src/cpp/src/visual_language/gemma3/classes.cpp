@@ -48,7 +48,9 @@ EncodedImage VisionEncoderGemma3::encode(const ov::Tensor& image, const ov::AnyM
     ov::Tensor image_features(infer_output.get_element_type(), infer_output.get_shape());
     std::memcpy(image_features.data(), infer_output.data(), infer_output.get_byte_size());
 
-    return {std::move(image_features)};
+    EncodedImage encoded_image{std::move(image_features)};
+    encoded_image.num_image_tokens = encoded_image.resized_source.get_shape().at(1);
+    return encoded_image;
 }
 
 InputsEmbedderGemma3::InputsEmbedderGemma3(

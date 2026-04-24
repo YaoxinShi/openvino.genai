@@ -330,8 +330,17 @@ std::vector<ov::genai::EncodedImage> InputsEmbedderLLaVANext::encode_images(cons
     std::vector<EncodedImage> embeds;
     ov::AnyMap vision_config = {{"patch_size", m_vlm_config.vision_config_patch_size}};
     std::vector<ov::Tensor> single_images = to_single_image_tensors(images);
+    ov::Tensor image_newline;
     for (const ov::Tensor& image : single_images) {
-        embeds.emplace_back(m_vision_encoder->encode(image, vision_config));
+        EncodedImage encoded_image = m_vision_encoder->encode(image, vision_config);
+        if (!image_newline) {
+            size_t embed_dim = encoded_image.resized_source.get_shape().at(2);
+            image_newline = ov::Tensor(encoded_image.resized_source.get_element_type(), {embed_dim});
+            float* image_newline_data = image_newline.data<float>();
+            std::copy(m_vlm_config.image_newline.begin(), m_vlm_config.image_newline.end(), image_newline_data);
+        }
+        encoded_image.num_image_tokens = pack_image_features_llava_next(encoded_image, image_newline).get_shape().at(1);
+        embeds.emplace_back(std::move(encoded_image));
     }
     return embeds;
 }

@@ -20,6 +20,10 @@ def gen_iterate_data(
     prompt_idx="",
     tokenization_time=[],
     mm_embeddings_preparation_time="",
+    text_embedding_size="",
+    raw_prompt_text_size="",
+    template_text_size="",
+    image_embedding_size="",
     ttft="",
     tps="",
     prefill_time="",
@@ -46,6 +50,10 @@ def gen_iterate_data(
     iter_data["tokenization_time"] = tokenization_time[0] if len(tokenization_time) > 0 else ""
     iter_data["detokenization_time"] = tokenization_time[1] if len(tokenization_time) > 1 else ""
     iter_data["mm_embeddings_preparation_time"] = mm_embeddings_preparation_time
+    iter_data["text_embedding_size"] = text_embedding_size
+    iter_data["raw_prompt_text_size"] = raw_prompt_text_size
+    iter_data["template_text_size"] = template_text_size
+    iter_data["image_embedding_size"] = image_embedding_size
     iter_data["ttft"] = ttft
     iter_data["tps"] = tps
     iter_data["prefill_time"] = prefill_time

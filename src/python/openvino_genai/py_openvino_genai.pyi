@@ -4166,6 +4166,12 @@ class VLMPerfMetrics(PerfMetrics):
     
         :param get_prepare_embeddings_duration: Returns mean and standard deviation of embeddings preparation duration in milliseconds
         :type get_prepare_embeddings_duration: MeanStdPair
+
+        :param num_text_tokens: Number of text tokens in the VLM input embeddings.
+        :type num_text_tokens: int
+
+        :param num_image_tokens: Number of image or video tokens in the VLM input embeddings.
+        :type num_image_tokens: int
     
         :param vlm_raw_metrics: VLM specific raw metrics
         :type VLMRawPerfMetrics:
@@ -4173,6 +4179,12 @@ class VLMPerfMetrics(PerfMetrics):
     def __init__(self) -> None:
         ...
     def get_prepare_embeddings_duration(self) -> MeanStdPair:
+        ...
+    @property
+    def num_text_tokens(self) -> int:
+        ...
+    @property
+    def num_image_tokens(self) -> int:
         ...
     @property
     def vlm_raw_metrics(self) -> VLMRawPerfMetrics:

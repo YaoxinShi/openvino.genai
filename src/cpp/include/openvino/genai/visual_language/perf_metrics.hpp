@@ -18,6 +18,9 @@ struct OPENVINO_GENAI_EXPORTS VLMPerfMetrics : public PerfMetrics {
     /** @brief Mean and standard deviation of preparation of embeddings in milliseconds */
     MeanStdPair prepare_embeddings_duration;
 
+    size_t num_text_tokens = 0;
+    size_t num_image_tokens = 0;
+
     MeanStdPair get_prepare_embeddings_duration();
 
     VLMPerfMetrics() = default;

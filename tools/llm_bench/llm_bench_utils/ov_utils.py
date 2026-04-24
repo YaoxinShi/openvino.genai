@@ -688,7 +688,12 @@ def create_genai_image_text_gen_model(model_path, device, ov_config, memory_data
         memory_data_collector.log_data(compilation=True)
     log.info(f'Pipeline initialization time: {end - start:.2f}s')
 
-    return llm_pipe, None, end - start, None, True
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
+    except Exception:
+        tokenizer = AutoTokenizer.from_pretrained(model_path)
+
+    return llm_pipe, {"tokenizer": tokenizer}, end - start, None, True
 
 
 def create_genai_text_embed_model(model_path, device, memory_data_collector, **kwargs):

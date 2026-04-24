@@ -421,6 +421,8 @@ public:
         // Common perf metrics
         auto& res_raw_counters = decoded.perf_metrics.raw_metrics;
         decoded.perf_metrics.num_input_tokens = perf_metrics.num_input_tokens;
+        decoded.perf_metrics.num_text_tokens = perf_metrics.num_text_tokens;
+        decoded.perf_metrics.num_image_tokens = perf_metrics.num_image_tokens;
         decoded.perf_metrics.load_time = this->get_load_time();
         res_raw_counters.generate_durations.emplace_back(PerfMetrics::get_microsec(generate_end_time - generate_start_time));
         res_raw_counters.detokenization_durations.emplace_back(PerfMetrics::get_microsec(decode_end_time - decode_start_time));
@@ -546,6 +548,8 @@ public:
         // Common perf metrics
         auto& res_raw_counters = decoded.perf_metrics.raw_metrics;
         decoded.perf_metrics.num_input_tokens = perf_metrics.num_input_tokens;
+        decoded.perf_metrics.num_text_tokens = perf_metrics.num_text_tokens;
+        decoded.perf_metrics.num_image_tokens = perf_metrics.num_image_tokens;
         decoded.perf_metrics.load_time = this->get_load_time();
         res_raw_counters.generate_durations.emplace_back(PerfMetrics::get_microsec(generate_end_time - generate_start_time));
         res_raw_counters.detokenization_durations.emplace_back(PerfMetrics::get_microsec(decode_end_time - decode_start_time));
@@ -727,8 +731,15 @@ private:
         std::fill_n(prompt_ids.data<int64_t>(), prompt_ids.get_size(), m_tokenizer.get_pad_token_id());
         std::copy(tokenized_history.begin(), tokenized_history.end(), prompt_ids.data<int64_t>());
 
-        // Update perf metrics with num_input_tokens
+        // Update perf metrics with input token split.
         perf_metrics.num_input_tokens = prompt_ids.get_size();
+        perf_metrics.num_image_tokens = std::accumulate(encoded_images.begin(), encoded_images.end(), static_cast<size_t>(0),
+            [](size_t acc, const ov::genai::EncodedImage& image) { return acc + image.num_image_tokens; })
+            + std::accumulate(encoded_videos.begin(), encoded_videos.end(), static_cast<size_t>(0),
+            [](size_t acc, const ov::genai::EncodedVideo& video) { return acc + video.num_video_tokens; });
+        OPENVINO_ASSERT(perf_metrics.num_input_tokens >= perf_metrics.num_image_tokens,
+                        "Number of image/video tokens exceeds total input token size");
+        perf_metrics.num_text_tokens = perf_metrics.num_input_tokens - perf_metrics.num_image_tokens;
 
         SequenceGroup::Ptr sequence_group = std::make_shared<SequenceGroup>(request_id, prompt_ids, generation_config, block_size);
         requests.push_back(std::move(sequence_group));

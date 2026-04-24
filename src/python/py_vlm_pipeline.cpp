@@ -100,6 +100,12 @@ auto perf_metrics_docstring = R"(
     :param get_prepare_embeddings_duration: Returns mean and standard deviation of embeddings preparation duration in milliseconds
     :type get_prepare_embeddings_duration: MeanStdPair
 
+    :param num_text_tokens: Number of text tokens in the VLM input embeddings.
+    :type num_text_tokens: int
+
+    :param num_image_tokens: Number of image or video tokens in the VLM input embeddings.
+    :type num_image_tokens: int
+
     :param vlm_raw_metrics: VLM specific raw metrics
     :type VLMRawPerfMetrics:
 )";
@@ -162,6 +168,8 @@ void init_vlm_pipeline(py::module_& m) {
     py::class_<ov::genai::VLMPerfMetrics, ov::genai::PerfMetrics>(m, "VLMPerfMetrics", perf_metrics_docstring)
         .def(py::init<>())
         .def("get_prepare_embeddings_duration", &ov::genai::VLMPerfMetrics::get_prepare_embeddings_duration)
+        .def_readonly("num_text_tokens", &ov::genai::VLMPerfMetrics::num_text_tokens)
+        .def_readonly("num_image_tokens", &ov::genai::VLMPerfMetrics::num_image_tokens)
         .def_readonly("vlm_raw_metrics", &ov::genai::VLMPerfMetrics::vlm_raw_metrics);
 
     py::class_<ov::genai::VLMDecodedResults, ov::genai::DecodedResults>(m, "VLMDecodedResults", decoded_results_docstring)

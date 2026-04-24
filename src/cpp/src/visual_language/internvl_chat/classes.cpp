@@ -146,7 +146,9 @@ EncodedImage VisionEncoderInternVLChat::encode(const ov::Tensor& image, const ov
 
     ImageSize resized_source_size{config.crop_size_height / config.patch_size, config.crop_size_width / config.patch_size};
 
-    return {std::move(image_features), resized_source_size};
+    EncodedImage encoded_image{std::move(image_features), resized_source_size};
+    encoded_image.num_image_tokens = encoded_image.resized_source.get_shape().at(0) * encoded_image.resized_source.get_shape().at(1);
+    return encoded_image;
 }
 
 namespace {
