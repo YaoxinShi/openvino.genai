@@ -6,6 +6,7 @@
 
 #include "visual_language/clip.hpp"
 
+#include "logger.hpp"
 #include "utils.hpp"
 
 namespace ov::genai {
@@ -74,11 +75,26 @@ std::vector<std::vector<clip_image_u8>> slice_image(const clip_image_u8& img, co
     const float ratio = 1.0f * original_width * original_height / (scale_resolution * scale_resolution);
     const int multiple = std::min(int(ceil(ratio)), max_slice_nums);
 
+    GENAI_INFO(
+        "MiniCPM image preprocessing: input_size=%dx%d, max_slice_nums=%d, scale_resolution=%d, patch_size=%d, never_split=%s, area_ratio=%.4f, effective_multiple=%d",
+        original_width,
+        original_height,
+        max_slice_nums,
+        scale_resolution,
+        patch_size,
+        never_split ? "true" : "false",
+        ratio,
+        multiple);
+
     std::vector<std::vector<clip_image_u8>> images;
     images.push_back(std::vector<clip_image_u8>{});
 
     if (multiple <= 1) {
         auto best_size = find_best_resize(original_size, scale_resolution, patch_size, true);
+        GENAI_INFO(
+            "MiniCPM image slicing skipped: resized_source=%dx%d, output_grid=1x1, total_slices=1",
+            best_size.first,
+            best_size.second);
         images.back().push_back(clip_image_u8{});
         bicubic_resize(img, images.back().back(), best_size.first, best_size.second);
     }
@@ -119,6 +135,13 @@ std::vector<std::vector<clip_image_u8>> slice_image(const clip_image_u8& img, co
             }
         }
         auto refine_size = get_refine_size(original_size, best_grid, scale_resolution, patch_size, true);
+        GENAI_INFO(
+            "MiniCPM image slicing selected grid=%dx%d, candidate_slice_counts=%zu, refined_canvas=%dx%d",
+            best_grid.first,
+            best_grid.second,
+            candidate_split_grids_nums.size(),
+            refine_size.first,
+            refine_size.second);
         clip_image_u8 refine_image;
         bicubic_resize(img, refine_image, refine_size.first, refine_size.second);
 
@@ -127,9 +150,24 @@ std::vector<std::vector<clip_image_u8>> slice_image(const clip_image_u8& img, co
         int height = refine_image.ny;
         int grid_x = int(width / best_grid.first);
         int grid_y = int(height / best_grid.second);
+        GENAI_INFO(
+            "MiniCPM image slicing details: sliced_image=%dx%d, patch_size=%dx%d, total_slices=%d",
+            width,
+            height,
+            grid_x,
+            grid_y,
+            best_grid.first * best_grid.second);
         for (int patches_i = 0, ic = 0; patches_i < height && ic < best_grid.second; patches_i += grid_y, ic += 1) {
             images.push_back(std::vector<clip_image_u8>{});
             for (int patches_j = 0, jc = 0; patches_j < width && jc < best_grid.first; patches_j += grid_x, jc += 1) {
+                GENAI_DEBUG(
+                    "MiniCPM image slice[row=%d,col=%d]: offset=(%d,%d), size=%dx%d",
+                    ic,
+                    jc,
+                    patches_j,
+                    patches_i,
+                    grid_x,
+                    grid_y);
                 images.back().push_back(clip_image_u8{});
                 clip_image_u8& patch = images.back().back();
                 patch.nx = grid_x;
@@ -424,6 +462,18 @@ EncodedImage VisionEncoderMiniCPM::encode(const ov::Tensor& image, const ov::Any
     CircularBufferQueueElementGuard<ov::InferRequest> infer_request_guard(this->m_ireq_queue_vision_encoder.get());
     ov::InferRequest& encoder = infer_request_guard.get();
     ProcessorConfig config = utils::from_any_map(config_map, m_processor_config);
+
+    OPENVINO_ASSERT(image.get_shape().size() == 4, "MiniCPM vision encoder expects image tensor in NCHW layout.");
+    const ov::Shape& image_shape = image.get_shape();
+    GENAI_INFO(
+        "MiniCPM encode request: image_tensor_shape=[%zu,%zu,%zu,%zu], max_slice_nums=%zu, scale_resolution=%zu, patch_size=%zu",
+        image_shape.at(0),
+        image_shape.at(1),
+        image_shape.at(2),
+        image_shape.at(3),
+        config.max_slice_nums,
+        config.scale_resolution,
+        config.patch_size);
 
     clip_ctx ctx_clip;
     ctx_clip.image_size = config.image_size;
